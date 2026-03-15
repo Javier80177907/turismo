@@ -1,0 +1,1072 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>TravelPlans Pro — Gestión de Planes Turísticos</title>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;700;900&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --gold: #C9A84C;
+    --gold-light: #E8C96B;
+    --dark: #0D1117;
+    --dark2: #161B22;
+    --dark3: #21262D;
+    --dark4: #30363D;
+    --text: #E6EDF3;
+    --text-muted: #8B949E;
+    --green: #3FB950;
+    --red: #F85149;
+    --blue: #58A6FF;
+    --radius: 12px;
+    --shadow: 0 8px 32px rgba(0,0,0,0.4);
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    font-family: 'DM Sans', sans-serif;
+    background: var(--dark);
+    color: var(--text);
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* ─── NOISE TEXTURE ─── */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.03'/%3E%3C/svg%3E");
+    pointer-events: none;
+    z-index: 0;
+    opacity: 0.4;
+  }
+
+  /* ─── LOGIN ─── */
+  #loginScreen {
+    position: fixed;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: radial-gradient(ellipse at 50% 0%, #1a1400 0%, var(--dark) 70%);
+    z-index: 1000;
+    transition: opacity .5s, visibility .5s;
+  }
+  #loginScreen.hidden { opacity: 0; visibility: hidden; pointer-events: none; }
+
+  .login-box {
+    background: var(--dark2);
+    border: 1px solid var(--dark4);
+    border-top: 2px solid var(--gold);
+    border-radius: 20px;
+    padding: 48px 40px;
+    width: 380px;
+    box-shadow: 0 32px 80px rgba(0,0,0,0.6), 0 0 80px rgba(201,168,76,0.08);
+    animation: slideUp .6s cubic-bezier(.16,1,.3,1);
+  }
+  @keyframes slideUp { from { transform: translateY(30px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
+
+  .login-logo {
+    text-align: center;
+    margin-bottom: 32px;
+  }
+  .login-logo .icon { font-size: 48px; display: block; margin-bottom: 8px; }
+  .login-logo h1 {
+    font-family: 'Playfair Display', serif;
+    font-size: 26px;
+    color: var(--gold);
+    letter-spacing: 1px;
+  }
+  .login-logo p { color: var(--text-muted); font-size: 13px; margin-top: 4px; }
+
+  .form-group { margin-bottom: 18px; }
+  .form-group label { display: block; font-size: 12px; font-weight: 600; color: var(--text-muted); text-transform: uppercase; letter-spacing: 1px; margin-bottom: 8px; }
+  .form-group input, .form-group select {
+    width: 100%;
+    background: var(--dark3);
+    border: 1px solid var(--dark4);
+    border-radius: 8px;
+    padding: 12px 14px;
+    color: var(--text);
+    font-family: 'DM Sans', sans-serif;
+    font-size: 14px;
+    outline: none;
+    transition: border-color .2s;
+  }
+  .form-group input:focus, .form-group select:focus { border-color: var(--gold); }
+  .form-group select option { background: var(--dark3); }
+
+  .btn-login {
+    width: 100%;
+    background: linear-gradient(135deg, var(--gold), var(--gold-light));
+    color: #0a0700;
+    border: none;
+    border-radius: 10px;
+    padding: 14px;
+    font-family: 'DM Sans', sans-serif;
+    font-weight: 700;
+    font-size: 15px;
+    cursor: pointer;
+    letter-spacing: .5px;
+    transition: transform .2s, box-shadow .2s;
+    margin-top: 8px;
+  }
+  .btn-login:hover { transform: translateY(-2px); box-shadow: 0 8px 24px rgba(201,168,76,0.35); }
+  .login-error { color: var(--red); font-size: 13px; text-align: center; margin-top: 12px; display: none; }
+
+  /* ─── APP SHELL ─── */
+  #app { display: flex; min-height: 100vh; }
+
+  /* ─── SIDEBAR ─── */
+  .sidebar {
+    width: 240px;
+    min-height: 100vh;
+    background: var(--dark2);
+    border-right: 1px solid var(--dark4);
+    display: flex;
+    flex-direction: column;
+    padding: 24px 0;
+    position: fixed;
+    top: 0; left: 0; bottom: 0;
+    z-index: 100;
+    transform: translateX(0);
+    transition: transform .3s;
+  }
+
+  .sidebar-logo {
+    padding: 0 24px 28px;
+    border-bottom: 1px solid var(--dark4);
+    margin-bottom: 16px;
+  }
+  .sidebar-logo h2 {
+    font-family: 'Playfair Display', serif;
+    font-size: 20px;
+    color: var(--gold);
+  }
+  .sidebar-logo p { font-size: 11px; color: var(--text-muted); margin-top: 2px; }
+
+  .nav-section { padding: 8px 12px; }
+  .nav-label { font-size: 10px; font-weight: 700; color: var(--text-muted); text-transform: uppercase; letter-spacing: 1.5px; padding: 8px 12px 4px; }
+
+  .nav-item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 12px;
+    border-radius: 8px;
+    cursor: pointer;
+    font-size: 14px;
+    color: var(--text-muted);
+    transition: background .15s, color .15s;
+    user-select: none;
+  }
+  .nav-item:hover { background: var(--dark3); color: var(--text); }
+  .nav-item.active { background: rgba(201,168,76,0.12); color: var(--gold); font-weight: 600; }
+  .nav-item .nav-icon { font-size: 18px; width: 22px; text-align: center; }
+
+  .sidebar-footer {
+    margin-top: auto;
+    padding: 16px 24px;
+    border-top: 1px solid var(--dark4);
+  }
+  .user-chip {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .user-avatar {
+    width: 36px; height: 36px;
+    border-radius: 50%;
+    background: linear-gradient(135deg, var(--gold), #8B6914);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 14px; font-weight: 700; color: #0a0700;
+  }
+  .user-info .name { font-size: 13px; font-weight: 600; }
+  .user-info .role { font-size: 11px; color: var(--text-muted); text-transform: capitalize; }
+  .btn-logout {
+    background: none; border: none; color: var(--text-muted);
+    cursor: pointer; font-size: 18px; margin-left: auto;
+    transition: color .2s;
+  }
+  .btn-logout:hover { color: var(--red); }
+
+  /* ─── MAIN ─── */
+  .main { margin-left: 240px; flex: 1; min-height: 100vh; }
+
+  .topbar {
+    background: var(--dark2);
+    border-bottom: 1px solid var(--dark4);
+    padding: 16px 32px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    position: sticky; top: 0; z-index: 50;
+  }
+  .topbar h1 { font-family: 'Playfair Display', serif; font-size: 22px; }
+  .topbar-actions { display: flex; gap: 10px; align-items: center; }
+
+  .btn {
+    display: inline-flex; align-items: center; gap: 6px;
+    padding: 9px 18px; border-radius: 8px;
+    font-family: 'DM Sans', sans-serif; font-size: 13px; font-weight: 600;
+    cursor: pointer; border: none; transition: all .2s; text-decoration: none;
+    white-space: nowrap;
+  }
+  .btn-primary { background: linear-gradient(135deg, var(--gold), var(--gold-light)); color: #0a0700; }
+  .btn-primary:hover { transform: translateY(-1px); box-shadow: 0 6px 20px rgba(201,168,76,0.3); }
+  .btn-ghost { background: var(--dark3); color: var(--text); border: 1px solid var(--dark4); }
+  .btn-ghost:hover { background: var(--dark4); }
+  .btn-danger { background: rgba(248,81,73,0.15); color: var(--red); border: 1px solid rgba(248,81,73,0.3); }
+  .btn-danger:hover { background: rgba(248,81,73,0.25); }
+  .btn-green { background: rgba(63,185,80,0.15); color: var(--green); border: 1px solid rgba(63,185,80,0.3); }
+  .btn-green:hover { background: rgba(63,185,80,0.25); }
+
+  /* ─── PAGE ─── */
+  .page { display: none; padding: 32px; }
+  .page.active { display: block; animation: fadeIn .3s ease; }
+  @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+
+  /* ─── STATS ─── */
+  .stats-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; margin-bottom: 32px; }
+  .stat-card {
+    background: var(--dark2);
+    border: 1px solid var(--dark4);
+    border-radius: var(--radius);
+    padding: 20px 22px;
+  }
+  .stat-card .label { font-size: 12px; color: var(--text-muted); text-transform: uppercase; letter-spacing: 1px; }
+  .stat-card .value { font-family: 'Playfair Display', serif; font-size: 32px; color: var(--gold); margin: 6px 0 2px; }
+  .stat-card .sub { font-size: 12px; color: var(--text-muted); }
+
+  /* ─── PLANS GRID ─── */
+  .section-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 20px; }
+  .section-title { font-family: 'Playfair Display', serif; font-size: 20px; }
+
+  .plans-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 20px; }
+
+  .plan-card {
+    background: var(--dark2);
+    border: 1px solid var(--dark4);
+    border-radius: 16px;
+    overflow: hidden;
+    transition: transform .3s, box-shadow .3s, border-color .3s;
+  }
+  .plan-card:hover { transform: translateY(-4px); box-shadow: 0 20px 50px rgba(0,0,0,0.5); border-color: var(--gold); }
+
+  .plan-media {
+    position: relative;
+    height: 200px;
+    background: var(--dark3);
+    overflow: hidden;
+  }
+  .plan-media img {
+    width: 100%; height: 100%; object-fit: cover;
+    transition: transform .4s;
+  }
+  .plan-card:hover .plan-media img { transform: scale(1.05); }
+  .plan-media-placeholder {
+    width: 100%; height: 100%;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 48px;
+    background: linear-gradient(135deg, var(--dark3), var(--dark4));
+  }
+  .plan-badge {
+    position: absolute; top: 12px; right: 12px;
+    background: rgba(0,0,0,0.7); backdrop-filter: blur(8px);
+    border: 1px solid var(--gold);
+    color: var(--gold); font-size: 11px; font-weight: 700;
+    padding: 4px 10px; border-radius: 20px;
+    text-transform: uppercase; letter-spacing: 1px;
+  }
+  .plan-video-icon {
+    position: absolute; bottom: 12px; left: 12px;
+    background: rgba(0,0,0,0.6); backdrop-filter: blur(4px);
+    border-radius: 50%; width: 34px; height: 34px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 14px;
+  }
+
+  .plan-body { padding: 18px 20px; }
+  .plan-name { font-family: 'Playfair Display', serif; font-size: 18px; margin-bottom: 6px; }
+  .plan-dest { color: var(--text-muted); font-size: 13px; margin-bottom: 10px; display: flex; align-items: center; gap: 4px; }
+  .plan-desc { font-size: 13px; color: var(--text-muted); line-height: 1.6; margin-bottom: 14px; }
+  .plan-price { font-family: 'Playfair Display', serif; font-size: 24px; color: var(--gold); }
+  .plan-price span { font-size: 13px; font-family: 'DM Sans', sans-serif; color: var(--text-muted); }
+  .plan-actions { display: flex; gap: 8px; margin-top: 14px; flex-wrap: wrap; }
+
+  /* ─── MODAL ─── */
+  .modal-overlay {
+    position: fixed; inset: 0; background: rgba(0,0,0,0.7); backdrop-filter: blur(4px);
+    z-index: 500; display: flex; align-items: center; justify-content: center;
+    opacity: 0; visibility: hidden; transition: all .3s;
+  }
+  .modal-overlay.open { opacity: 1; visibility: visible; }
+
+  .modal {
+    background: var(--dark2); border: 1px solid var(--dark4); border-top: 2px solid var(--gold);
+    border-radius: 20px; width: 640px; max-width: 95vw; max-height: 90vh;
+    overflow-y: auto; padding: 32px;
+    transform: scale(.95); transition: transform .3s;
+  }
+  .modal-overlay.open .modal { transform: scale(1); }
+
+  .modal h2 { font-family: 'Playfair Display', serif; font-size: 22px; margin-bottom: 24px; }
+  .modal-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  .modal-grid .full { grid-column: 1 / -1; }
+
+  .field { display: flex; flex-direction: column; gap: 6px; }
+  .field label { font-size: 11px; font-weight: 700; color: var(--text-muted); text-transform: uppercase; letter-spacing: 1px; }
+  .field input, .field textarea, .field select {
+    background: var(--dark3); border: 1px solid var(--dark4);
+    border-radius: 8px; padding: 10px 12px;
+    color: var(--text); font-family: 'DM Sans', sans-serif; font-size: 14px;
+    outline: none; transition: border-color .2s; resize: vertical;
+  }
+  .field input:focus, .field textarea:focus, .field select:focus { border-color: var(--gold); }
+  .field textarea { min-height: 80px; }
+  .field select option { background: var(--dark3); }
+
+  .media-inputs { display: flex; flex-direction: column; gap: 8px; }
+  .media-input-row { display: flex; gap: 8px; align-items: center; }
+  .media-input-row input { flex: 1; }
+  .btn-sm { padding: 7px 12px; font-size: 12px; border-radius: 6px; }
+
+  .modal-footer { display: flex; justify-content: flex-end; gap: 10px; margin-top: 24px; padding-top: 20px; border-top: 1px solid var(--dark4); }
+
+  /* ─── WHATSAPP PANEL ─── */
+  .wa-card {
+    background: var(--dark2); border: 1px solid var(--dark4);
+    border-radius: 16px; padding: 24px;
+  }
+  .wa-preview {
+    background: #0b141a;
+    border-radius: 12px;
+    padding: 20px;
+    font-family: 'Segoe UI', sans-serif;
+    font-size: 14px;
+    line-height: 1.7;
+    color: #e9edef;
+    white-space: pre-wrap;
+    word-break: break-word;
+    margin: 16px 0;
+    min-height: 120px;
+    border: 1px solid #1f2c34;
+    position: relative;
+  }
+  .wa-preview::before {
+    content: '💬 Vista Previa WhatsApp';
+    display: block;
+    font-size: 10px;
+    color: #8696a0;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    margin-bottom: 12px;
+    padding-bottom: 10px;
+    border-bottom: 1px solid #1f2c34;
+  }
+  .wa-copy-btn {
+    width: 100%;
+    background: linear-gradient(135deg, #25d366, #128c7e);
+    color: white; border: none; border-radius: 10px;
+    padding: 14px; font-family: 'DM Sans', sans-serif;
+    font-weight: 700; font-size: 15px; cursor: pointer;
+    transition: all .2s; display: flex; align-items: center;
+    justify-content: center; gap: 8px;
+  }
+  .wa-copy-btn:hover { transform: translateY(-2px); box-shadow: 0 8px 24px rgba(37,211,102,0.35); }
+  .wa-copy-btn.copied { background: linear-gradient(135deg, #3FB950, #238636); }
+
+  .wa-selector { margin-bottom: 16px; }
+  .wa-selector select {
+    width: 100%; background: var(--dark3); border: 1px solid var(--dark4);
+    border-radius: 8px; padding: 10px 14px; color: var(--text);
+    font-size: 14px; outline: none;
+  }
+
+  /* ─── DETAIL MODAL ─── */
+  .detail-media { border-radius: 12px; overflow: hidden; margin-bottom: 20px; background: var(--dark3); }
+  .detail-media img { width: 100%; max-height: 300px; object-fit: cover; display: block; }
+  .detail-thumbs { display: flex; gap: 8px; margin-top: 8px; flex-wrap: wrap; }
+  .detail-thumb {
+    width: 70px; height: 52px; border-radius: 6px; overflow: hidden;
+    cursor: pointer; border: 2px solid transparent; transition: border-color .2s;
+    background: var(--dark3);
+  }
+  .detail-thumb:hover, .detail-thumb.active { border-color: var(--gold); }
+  .detail-thumb img { width: 100%; height: 100%; object-fit: cover; }
+  .detail-thumb .vid-thumb { width: 100%; height: 100%; display: flex; align-items: center; justify-content: center; font-size: 20px; }
+  .detail-meta { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: 16px 0; }
+  .detail-meta-item .lbl { font-size: 11px; color: var(--text-muted); text-transform: uppercase; letter-spacing: 1px; }
+  .detail-meta-item .val { font-size: 16px; font-weight: 600; margin-top: 2px; }
+  .detail-price { font-family: 'Playfair Display', serif; font-size: 36px; color: var(--gold); margin: 12px 0; }
+
+  /* ─── TOAST ─── */
+  .toast {
+    position: fixed; bottom: 24px; right: 24px;
+    background: var(--dark2); border: 1px solid var(--dark4);
+    border-left: 3px solid var(--green);
+    padding: 12px 20px; border-radius: 8px;
+    font-size: 14px; z-index: 9999;
+    transform: translateX(120%); transition: transform .3s;
+    box-shadow: var(--shadow);
+  }
+  .toast.show { transform: translateX(0); }
+  .toast.error { border-left-color: var(--red); }
+
+  /* ─── EMPTY ─── */
+  .empty-state {
+    text-align: center; padding: 80px 20px; color: var(--text-muted);
+  }
+  .empty-state .icon { font-size: 60px; display: block; margin-bottom: 16px; }
+  .empty-state h3 { font-size: 18px; color: var(--text); margin-bottom: 8px; }
+
+  /* ─── TAG PILLS ─── */
+  .tags { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+  .tag { background: var(--dark3); border: 1px solid var(--dark4); color: var(--text-muted); font-size: 11px; padding: 3px 10px; border-radius: 20px; }
+
+  /* ─── RESPONSIVE ─── */
+  @media (max-width: 768px) {
+    .sidebar { transform: translateX(-100%); }
+    .sidebar.open { transform: translateX(0); }
+    .main { margin-left: 0; }
+    .stats-grid { grid-template-columns: 1fr 1fr; }
+    .modal-grid { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+
+<!-- LOGIN SCREEN -->
+<div id="loginScreen">
+  <div class="login-box">
+    <div class="login-logo">
+      <span class="icon">✈️</span>
+      <h1>TravelPlans Pro</h1>
+      <p>Panel de Gestión Turística</p>
+    </div>
+    <div class="form-group">
+      <label>Usuario</label>
+      <input type="text" id="loginUser" placeholder="Ingresa tu usuario" autocomplete="username">
+    </div>
+    <div class="form-group">
+      <label>Contraseña</label>
+      <input type="password" id="loginPass" placeholder="••••••••" autocomplete="current-password">
+    </div>
+    <div class="form-group">
+      <label>Rol</label>
+      <select id="loginRole">
+        <option value="admin">👑 Administrador</option>
+        <option value="vendedor">💼 Vendedor</option>
+      </select>
+    </div>
+    <button class="btn-login" onclick="doLogin()">Ingresar</button>
+    <div class="login-error" id="loginError">Usuario o contraseña incorrectos</div>
+    <p style="text-align:center;margin-top:16px;font-size:11px;color:var(--text-muted)">Admin: admin / admin123 &nbsp;|&nbsp; Vendedor: vendedor / vend123</p>
+  </div>
+</div>
+
+<!-- APP -->
+<div id="app">
+  <!-- SIDEBAR -->
+  <aside class="sidebar" id="sidebar">
+    <div class="sidebar-logo">
+      <h2>✈️ TravelPlans</h2>
+      <p>Panel de control</p>
+    </div>
+    <nav class="nav-section">
+      <div class="nav-label">Menú</div>
+      <div class="nav-item active" onclick="showPage('dashboard')">
+        <span class="nav-icon">🏠</span> Dashboard
+      </div>
+      <div class="nav-item" onclick="showPage('planes')">
+        <span class="nav-icon">🗺️</span> Planes Turísticos
+      </div>
+      <div class="nav-item" onclick="showPage('whatsapp')">
+        <span class="nav-icon">💬</span> Copiar para WhatsApp
+      </div>
+    </nav>
+    <div class="sidebar-footer">
+      <div class="user-chip">
+        <div class="user-avatar" id="sidebarAvatar">A</div>
+        <div class="user-info">
+          <div class="name" id="sidebarName">Admin</div>
+          <div class="role" id="sidebarRole">administrador</div>
+        </div>
+        <button class="btn-logout" onclick="doLogout()" title="Cerrar sesión">⏻</button>
+      </div>
+    </div>
+  </aside>
+
+  <!-- MAIN -->
+  <main class="main">
+    <div class="topbar">
+      <h1 id="pageTitle">Dashboard</h1>
+      <div class="topbar-actions" id="topbarActions"></div>
+    </div>
+
+    <!-- DASHBOARD -->
+    <div class="page active" id="page-dashboard">
+      <div class="stats-grid">
+        <div class="stat-card">
+          <div class="label">Total Planes</div>
+          <div class="value" id="statTotal">0</div>
+          <div class="sub">planes activos</div>
+        </div>
+        <div class="stat-card">
+          <div class="label">Precio Promedio</div>
+          <div class="value" id="statAvg">$0</div>
+          <div class="sub">por persona</div>
+        </div>
+        <div class="stat-card">
+          <div class="label">Destinos</div>
+          <div class="value" id="statDest">0</div>
+          <div class="sub">países/ciudades</div>
+        </div>
+        <div class="stat-card">
+          <div class="label">Con Video</div>
+          <div class="value" id="statVid">0</div>
+          <div class="sub">planes con video</div>
+        </div>
+      </div>
+      <div class="section-header">
+        <div class="section-title">Planes Recientes</div>
+      </div>
+      <div class="plans-grid" id="dashPlansGrid"></div>
+    </div>
+
+    <!-- PLANES -->
+    <div class="page" id="page-planes">
+      <div class="plans-grid" id="plansGrid"></div>
+      <div class="empty-state" id="emptyPlanes" style="display:none">
+        <span class="icon">🗺️</span>
+        <h3>No hay planes creados</h3>
+        <p>Haz clic en "Nuevo Plan" para comenzar</p>
+      </div>
+    </div>
+
+    <!-- WHATSAPP -->
+    <div class="page" id="page-whatsapp">
+      <div class="wa-card" style="max-width:600px;margin:0 auto">
+        <h2 style="font-family:'Playfair Display',serif;font-size:20px;margin-bottom:6px">📋 Copiar Plan para WhatsApp</h2>
+        <p style="color:var(--text-muted);font-size:13px;margin-bottom:20px">Selecciona un plan y copia el texto con un clic</p>
+        <div class="wa-selector">
+          <select id="waSelect" onchange="updateWaPreview()">
+            <option value="">— Selecciona un plan —</option>
+          </select>
+        </div>
+        <div class="wa-preview" id="waPreview">Selecciona un plan para ver la vista previa...</div>
+        <button class="wa-copy-btn" id="waCopyBtn" onclick="copyWa()">
+          <span>📋</span> Copiar para WhatsApp
+        </button>
+      </div>
+    </div>
+
+  </main>
+</div>
+
+<!-- MODAL: CREAR/EDITAR PLAN -->
+<div class="modal-overlay" id="planModal">
+  <div class="modal">
+    <h2 id="modalTitle">Nuevo Plan Turístico</h2>
+    <div class="modal-grid">
+      <div class="field full">
+        <label>Nombre del Plan</label>
+        <input type="text" id="f_name" placeholder="Ej: Aventura en el Caribe">
+      </div>
+      <div class="field">
+        <label>Destino / Lugar</label>
+        <input type="text" id="f_dest" placeholder="Ej: Cartagena, Colombia">
+      </div>
+      <div class="field">
+        <label>Categoría</label>
+        <select id="f_cat">
+          <option>Playa y Sol</option>
+          <option>Aventura</option>
+          <option>Cultural</option>
+          <option>Naturaleza</option>
+          <option>Lujo</option>
+          <option>Familia</option>
+          <option>Romántico</option>
+          <option>Mochilero</option>
+        </select>
+      </div>
+      <div class="field">
+        <label>Precio por persona (COP $)</label>
+        <input type="text" id="f_price" placeholder="Ej: 1.500.000">
+      </div>
+      <div class="field">
+        <label>Duración</label>
+        <input type="text" id="f_dur" placeholder="Ej: 5 días / 4 noches">
+      </div>
+      <div class="field full">
+        <label>Descripción corta</label>
+        <textarea id="f_desc" placeholder="Describe el plan en pocas líneas..."></textarea>
+      </div>
+      <div class="field full">
+        <label>Lo que incluye</label>
+        <textarea id="f_includes" placeholder="Ej: Vuelos, hotel 4★, traslados, desayunos, guía..."></textarea>
+      </div>
+      <div class="field full">
+        <label>Fechas disponibles</label>
+        <input type="text" id="f_dates" placeholder="Ej: Salidas todos los viernes de enero a marzo 2025">
+      </div>
+      <div class="field full">
+        <label>🖼️ Fotos (URLs, una por línea)</label>
+        <textarea id="f_photos" rows="3" placeholder="https://ejemplo.com/foto1.jpg&#10;https://ejemplo.com/foto2.jpg"></textarea>
+      </div>
+      <div class="field full">
+        <label>🎬 Video (URL de YouTube o MP4)</label>
+        <input type="text" id="f_video" placeholder="https://youtube.com/watch?v=... o enlace directo a video">
+      </div>
+      <div class="field full">
+        <label>📞 Contacto / WhatsApp</label>
+        <input type="text" id="f_contact" placeholder="Ej: +57 300 123 4567">
+      </div>
+      <div class="field full">
+        <label>Etiquetas (separadas por coma)</label>
+        <input type="text" id="f_tags" placeholder="Ej: todo incluido, familia, playa">
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-ghost" onclick="closeModal()">Cancelar</button>
+      <button class="btn btn-primary" onclick="savePlan()">💾 Guardar Plan</button>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL: VER DETALLE -->
+<div class="modal-overlay" id="detailModal">
+  <div class="modal" style="width:700px">
+    <div id="detailContent"></div>
+    <div class="modal-footer">
+      <button class="btn btn-ghost" onclick="closeDetail()">Cerrar</button>
+      <button class="btn btn-green" id="detailWaBtn" onclick="goToWa()">💬 Copiar para WhatsApp</button>
+    </div>
+  </div>
+</div>
+
+<!-- TOAST -->
+<div class="toast" id="toast"></div>
+
+<script>
+// ─── DATA ────────────────────────────────────────────
+const USERS = {
+  admin: { pass: 'admin123', role: 'admin', name: 'Administrador' },
+  vendedor: { pass: 'vend123', role: 'vendedor', name: 'Vendedor' }
+};
+
+let currentUser = null;
+let plans = [];
+let editingId = null;
+let detailPlanId = null;
+
+// Sample plans
+const SAMPLE_PLANS = [
+  {
+    id: 1, name: 'Paraíso Caribeño — Cartagena',
+    dest: 'Cartagena, Colombia', cat: 'Playa y Sol',
+    price: '1.850.000', dur: '4 días / 3 noches',
+    desc: 'Descubre las playas cristalinas y la arquitectura colonial de Cartagena de Indias, la joya del Caribe colombiano.',
+    includes: 'Vuelo R/T Bogotá-Cartagena, Hotel boutique en el Centro Histórico, Desayunos incluidos, City tour colonial, Paseo en lancha a islas del Rosario',
+    dates: 'Salidas todos los viernes — Enero a Marzo 2025',
+    photos: ['https://images.unsplash.com/photo-1558618666-fcd25c85cd64?w=800', 'https://images.unsplash.com/photo-1506929562872-bb421503ef21?w=800'],
+    video: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ',
+    contact: '+57 300 123 4567',
+    tags: ['todo incluido', 'playa', 'colonial']
+  },
+  {
+    id: 2, name: 'Amazonas: Pulmón del Mundo',
+    dest: 'Leticia, Amazonas', cat: 'Naturaleza',
+    price: '2.450.000', dur: '5 días / 4 noches',
+    desc: 'Sumérgete en la biodiversidad del Amazonas colombiano. Avistamiento de fauna, comunidades indígenas y aventura pura.',
+    includes: 'Vuelo Bogotá-Leticia R/T, Lodge ecológico, Pensión completa, Guía especializado, Kayak en el Amazonas, Visita a comunidades nativas',
+    dates: 'Salidas quincenales — Todo el año',
+    photos: ['https://images.unsplash.com/photo-1518182170546-07661fd94144?w=800', 'https://images.unsplash.com/photo-1441974231531-c6227db76b6e?w=800'],
+    video: '',
+    contact: '+57 311 987 6543',
+    tags: ['ecoturismo', 'selva', 'aventura', 'indígena']
+  },
+  {
+    id: 3, name: 'Café y Montañas — Eje Cafetero',
+    dest: 'Salento & Manizales', cat: 'Cultural',
+    price: '980.000', dur: '3 días / 2 noches',
+    desc: 'Recorre los paisajes del Eje Cafetero, declarado Patrimonio de la Humanidad. Haciendas cafeteras, jeep willys y Valle del Cocora.',
+    includes: 'Transporte terrestre desde Bogotá, Hacienda cafetera, Desayunos y cenas típicas, Tour del café, Jeep willys al Valle del Cocora, Degustación de cafés especiales',
+    dates: 'Salidas los jueves — Disponible todo el año',
+    photos: ['https://images.unsplash.com/photo-1476224203421-9ac39bcb3327?w=800'],
+    video: 'https://www.youtube.com/watch?v=example',
+    contact: '+57 315 456 7890',
+    tags: ['café', 'patrimonio', 'naturaleza', 'familiar']
+  }
+];
+
+// ─── AUTH ─────────────────────────────────────────────
+function doLogin() {
+  const user = document.getElementById('loginUser').value.trim();
+  const pass = document.getElementById('loginPass').value;
+  const role = document.getElementById('loginRole').value;
+  const u = USERS[user];
+  if (!u || u.pass !== pass || u.role !== role) {
+    document.getElementById('loginError').style.display = 'block';
+    return;
+  }
+  currentUser = { username: user, ...u };
+  document.getElementById('loginScreen').classList.add('hidden');
+  document.getElementById('sidebarName').textContent = u.name;
+  document.getElementById('sidebarRole').textContent = u.role;
+  document.getElementById('sidebarAvatar').textContent = u.name[0].toUpperCase();
+  renderAll();
+}
+
+document.getElementById('loginPass').addEventListener('keydown', e => { if (e.key === 'Enter') doLogin(); });
+
+function doLogout() {
+  currentUser = null;
+  document.getElementById('loginScreen').classList.remove('hidden');
+  document.getElementById('loginUser').value = '';
+  document.getElementById('loginPass').value = '';
+  document.getElementById('loginError').style.display = 'none';
+}
+
+// ─── NAV ──────────────────────────────────────────────
+function showPage(id) {
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+  document.getElementById('page-' + id).classList.add('active');
+  document.querySelectorAll('.nav-item').forEach(n => {
+    if (n.textContent.toLowerCase().includes(id === 'dashboard' ? 'dashboard' : id === 'planes' ? 'planes' : 'whatsapp')) n.classList.add('active');
+  });
+  const titles = { dashboard: 'Dashboard', planes: 'Planes Turísticos', whatsapp: 'Copiar para WhatsApp' };
+  document.getElementById('pageTitle').textContent = titles[id] || '';
+  renderTopbar(id);
+  if (id === 'whatsapp') updateWaSelect();
+  if (id === 'dashboard') renderDashboard();
+}
+
+function renderTopbar(id) {
+  const tb = document.getElementById('topbarActions');
+  tb.innerHTML = '';
+  if (id === 'planes' && currentUser?.role === 'admin') {
+    tb.innerHTML = `<button class="btn btn-primary" onclick="openNewModal()">＋ Nuevo Plan</button>`;
+  }
+}
+
+// ─── RENDER ───────────────────────────────────────────
+function renderAll() {
+  plans = JSON.parse(localStorage.getItem('travelPlans') || 'null') || SAMPLE_PLANS;
+  renderDashboard();
+  renderPlans();
+  renderTopbar('dashboard');
+}
+
+function savePlansLocal() {
+  localStorage.setItem('travelPlans', JSON.stringify(plans));
+}
+
+function renderDashboard() {
+  // Stats
+  document.getElementById('statTotal').textContent = plans.length;
+  const prices = plans.map(p => parseInt(p.price.replace(/\D/g, '')) || 0);
+  const avg = prices.length ? Math.round(prices.reduce((a, b) => a + b, 0) / prices.length) : 0;
+  document.getElementById('statAvg').textContent = '$' + avg.toLocaleString('es-CO');
+  const dests = new Set(plans.map(p => p.dest.split(',')[0].trim()));
+  document.getElementById('statDest').textContent = dests.size;
+  document.getElementById('statVid').textContent = plans.filter(p => p.video).length;
+  // Recent plans (last 3)
+  const grid = document.getElementById('dashPlansGrid');
+  grid.innerHTML = '';
+  plans.slice(-3).reverse().forEach(p => grid.appendChild(buildCard(p)));
+}
+
+function renderPlans() {
+  const grid = document.getElementById('plansGrid');
+  const empty = document.getElementById('emptyPlanes');
+  grid.innerHTML = '';
+  if (!plans.length) { empty.style.display = 'block'; return; }
+  empty.style.display = 'none';
+  plans.forEach(p => grid.appendChild(buildCard(p)));
+}
+
+function buildCard(p) {
+  const card = document.createElement('div');
+  card.className = 'plan-card';
+  const firstPhoto = p.photos?.[0] || '';
+  const mediaHtml = firstPhoto
+    ? `<img src="${firstPhoto}" alt="${p.name}" onerror="this.style.display='none';this.nextElementSibling.style.display='flex'">`
+    : '';
+  const adminBtns = currentUser?.role === 'admin'
+    ? `<button class="btn btn-ghost btn-sm" onclick="openEditModal(${p.id})">✏️ Editar</button>
+       <button class="btn btn-danger btn-sm" onclick="deletePlan(${p.id})">🗑️</button>`
+    : '';
+  const tagsHtml = (p.tags || []).map(t => `<span class="tag">${t}</span>`).join('');
+  card.innerHTML = `
+    <div class="plan-media">
+      ${firstPhoto ? `<img src="${firstPhoto}" alt="${p.name}" onerror="this.style.display='none'">` : ''}
+      <div class="plan-media-placeholder" style="${firstPhoto ? 'display:none' : ''}">🏖️</div>
+      <span class="plan-badge">${p.cat}</span>
+      ${p.video ? '<span class="plan-video-icon">▶️</span>' : ''}
+    </div>
+    <div class="plan-body">
+      <div class="plan-name">${p.name}</div>
+      <div class="plan-dest">📍 ${p.dest}</div>
+      <div class="plan-desc">${p.desc.substring(0, 90)}${p.desc.length > 90 ? '...' : ''}</div>
+      <div class="tags">${tagsHtml}</div>
+      <div class="plan-price">$${p.price} <span>/ persona</span></div>
+      <div class="plan-actions">
+        <button class="btn btn-ghost btn-sm" onclick="openDetail(${p.id})">👁️ Ver</button>
+        <button class="btn btn-green btn-sm" onclick="quickCopy(${p.id})">📋 Copiar</button>
+        ${adminBtns}
+      </div>
+    </div>`;
+  return card;
+}
+
+// ─── MODAL CREAR/EDITAR ───────────────────────────────
+function openNewModal() {
+  editingId = null;
+  clearForm();
+  document.getElementById('modalTitle').textContent = '✨ Nuevo Plan Turístico';
+  document.getElementById('planModal').classList.add('open');
+}
+
+function openEditModal(id) {
+  const p = plans.find(x => x.id === id);
+  if (!p) return;
+  editingId = id;
+  document.getElementById('modalTitle').textContent = '✏️ Editar Plan';
+  document.getElementById('f_name').value = p.name;
+  document.getElementById('f_dest').value = p.dest;
+  document.getElementById('f_cat').value = p.cat;
+  document.getElementById('f_price').value = p.price;
+  document.getElementById('f_dur').value = p.dur;
+  document.getElementById('f_desc').value = p.desc;
+  document.getElementById('f_includes').value = p.includes;
+  document.getElementById('f_dates').value = p.dates;
+  document.getElementById('f_photos').value = (p.photos || []).join('\n');
+  document.getElementById('f_video').value = p.video || '';
+  document.getElementById('f_contact').value = p.contact || '';
+  document.getElementById('f_tags').value = (p.tags || []).join(', ');
+  document.getElementById('planModal').classList.add('open');
+}
+
+function clearForm() {
+  ['f_name','f_dest','f_price','f_dur','f_desc','f_includes','f_dates','f_photos','f_video','f_contact','f_tags'].forEach(id => document.getElementById(id).value = '');
+  document.getElementById('f_cat').value = 'Playa y Sol';
+}
+
+function closeModal() { document.getElementById('planModal').classList.remove('open'); }
+
+function savePlan() {
+  const name = document.getElementById('f_name').value.trim();
+  const dest = document.getElementById('f_dest').value.trim();
+  const price = document.getElementById('f_price').value.trim();
+  if (!name || !dest || !price) { showToast('Por favor completa los campos requeridos', 'error'); return; }
+  const photos = document.getElementById('f_photos').value.split('\n').map(s => s.trim()).filter(Boolean);
+  const tagsRaw = document.getElementById('f_tags').value;
+  const tags = tagsRaw.split(',').map(s => s.trim()).filter(Boolean);
+
+  const plan = {
+    id: editingId || Date.now(),
+    name, dest,
+    cat: document.getElementById('f_cat').value,
+    price,
+    dur: document.getElementById('f_dur').value.trim(),
+    desc: document.getElementById('f_desc').value.trim(),
+    includes: document.getElementById('f_includes').value.trim(),
+    dates: document.getElementById('f_dates').value.trim(),
+    photos,
+    video: document.getElementById('f_video').value.trim(),
+    contact: document.getElementById('f_contact').value.trim(),
+    tags
+  };
+
+  if (editingId) {
+    const idx = plans.findIndex(p => p.id === editingId);
+    plans[idx] = plan;
+    showToast('Plan actualizado correctamente ✅');
+  } else {
+    plans.push(plan);
+    showToast('Plan creado exitosamente 🎉');
+  }
+  savePlansLocal();
+  closeModal();
+  renderPlans();
+  renderDashboard();
+  updateWaSelect();
+}
+
+// ─── ELIMINAR ─────────────────────────────────────────
+function deletePlan(id) {
+  if (!confirm('¿Eliminar este plan?')) return;
+  plans = plans.filter(p => p.id !== id);
+  savePlansLocal();
+  renderPlans();
+  renderDashboard();
+  updateWaSelect();
+  showToast('Plan eliminado');
+}
+
+// ─── DETALLE ──────────────────────────────────────────
+function openDetail(id) {
+  detailPlanId = id;
+  const p = plans.find(x => x.id === id);
+  if (!p) return;
+  const allMedia = (p.photos || []).map((url, i) => `<div class="detail-thumb ${i === 0 ? 'active' : ''}" onclick="setMainImg('${url}',this)"><img src="${url}" onerror="this.style.display='none'"></div>`);
+  if (p.video) allMedia.push(`<div class="detail-thumb" onclick="openVideo('${p.video}')"><div class="vid-thumb">▶️</div></div>`);
+  const firstPhoto = p.photos?.[0] || '';
+  const tagsHtml = (p.tags || []).map(t => `<span class="tag">${t}</span>`).join('');
+  document.getElementById('detailContent').innerHTML = `
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:16px">
+      <h2 style="font-family:'Playfair Display',serif;font-size:22px">${p.name}</h2>
+      <span class="plan-badge" style="position:static">${p.cat}</span>
+    </div>
+    <div class="detail-media">
+      ${firstPhoto ? `<img id="mainDetailImg" src="${firstPhoto}" alt="${p.name}">` : '<div style="height:200px;display:flex;align-items:center;justify-content:center;font-size:60px">🏖️</div>'}
+    </div>
+    ${allMedia.length > 1 ? `<div class="detail-thumbs">${allMedia.join('')}</div>` : ''}
+    <div class="detail-meta">
+      <div class="detail-meta-item"><div class="lbl">Destino</div><div class="val">📍 ${p.dest}</div></div>
+      <div class="detail-meta-item"><div class="lbl">Duración</div><div class="val">⏱️ ${p.dur || '—'}</div></div>
+      <div class="detail-meta-item"><div class="lbl">Fechas</div><div class="val" style="font-size:13px">📅 ${p.dates || '—'}</div></div>
+      <div class="detail-meta-item"><div class="lbl">Contacto</div><div class="val" style="font-size:13px">📞 ${p.contact || '—'}</div></div>
+    </div>
+    <div class="detail-price">$${p.price} <span style="font-size:14px;font-family:'DM Sans',sans-serif;color:var(--text-muted)">/ persona</span></div>
+    <p style="color:var(--text-muted);font-size:14px;line-height:1.7;margin-bottom:14px">${p.desc}</p>
+    ${p.includes ? `<div style="background:var(--dark3);border-radius:10px;padding:14px;margin-bottom:14px"><div style="font-size:11px;font-weight:700;color:var(--text-muted);text-transform:uppercase;letter-spacing:1px;margin-bottom:8px">Incluye</div><p style="font-size:13px;color:var(--text-muted);line-height:1.7">${p.includes}</p></div>` : ''}
+    <div class="tags">${tagsHtml}</div>`;
+  document.getElementById('detailModal').classList.add('open');
+}
+
+function setMainImg(url, el) {
+  const main = document.getElementById('mainDetailImg');
+  if (main) main.src = url;
+  document.querySelectorAll('.detail-thumb').forEach(t => t.classList.remove('active'));
+  el.classList.add('active');
+}
+function openVideo(url) { window.open(url, '_blank'); }
+function closeDetail() { document.getElementById('detailModal').classList.remove('open'); }
+function goToWa() {
+  closeDetail();
+  showPage('whatsapp');
+  document.getElementById('waSelect').value = detailPlanId;
+  updateWaPreview();
+}
+
+// ─── WHATSAPP ─────────────────────────────────────────
+function buildWaText(p) {
+  const sep = '━━━━━━━━━━━━━━━━━━━━━━';
+  const lines = [
+    `✈️ *${p.name.toUpperCase()}*`,
+    sep,
+    `📍 *Destino:* ${p.dest}`,
+    `🏷️ *Categoría:* ${p.cat}`,
+    `⏱️ *Duración:* ${p.dur || 'Consultar'}`,
+    `📅 *Fechas:* ${p.dates || 'Consultar disponibilidad'}`,
+    ``,
+    `📝 *Descripción:*`,
+    p.desc,
+    ``,
+  ];
+  if (p.includes) {
+    lines.push(`✅ *Incluye:*`);
+    p.includes.split(',').forEach(item => lines.push(`   • ${item.trim()}`));
+    lines.push(``);
+  }
+  if (p.photos?.length) {
+    lines.push(`📸 *Fotos:*`);
+    p.photos.forEach(url => lines.push(`   🔗 ${url}`));
+    lines.push(``);
+  }
+  if (p.video) {
+    lines.push(`🎬 *Video:* ${p.video}`);
+    lines.push(``);
+  }
+  lines.push(sep);
+  lines.push(`💰 *PRECIO: $${p.price} por persona*`);
+  lines.push(sep);
+  if (p.tags?.length) lines.push(`🔖 ${p.tags.map(t => '#' + t.replace(/\s+/g, '')).join(' ')}`);
+  if (p.contact) lines.push(`📞 *Reservas e info: ${p.contact}*`);
+  lines.push(``, `_¡Cupos limitados! No dejes pasar esta oportunidad_ 🌟`);
+  return lines.join('\n');
+}
+
+function updateWaSelect() {
+  const sel = document.getElementById('waSelect');
+  const cur = sel.value;
+  sel.innerHTML = '<option value="">— Selecciona un plan —</option>';
+  plans.forEach(p => {
+    const opt = document.createElement('option');
+    opt.value = p.id;
+    opt.textContent = `${p.name} — $${p.price}`;
+    sel.appendChild(opt);
+  });
+  if (cur) sel.value = cur;
+}
+
+function updateWaPreview() {
+  const id = parseInt(document.getElementById('waSelect').value);
+  const preview = document.getElementById('waPreview');
+  if (!id) { preview.textContent = 'Selecciona un plan para ver la vista previa...'; return; }
+  const p = plans.find(x => x.id === id);
+  if (!p) return;
+  preview.textContent = buildWaText(p);
+}
+
+function quickCopy(id) {
+  document.getElementById('waSelect').value = id;
+  updateWaPreview();
+  showPage('whatsapp');
+  const p = plans.find(x => x.id === id);
+  if (!p) return;
+  copyToClipboard(buildWaText(p));
+  showToast('📋 Texto copiado al portapapeles ✅');
+}
+
+function copyWa() {
+  const id = parseInt(document.getElementById('waSelect').value);
+  if (!id) { showToast('Selecciona un plan primero', 'error'); return; }
+  const p = plans.find(x => x.id === id);
+  if (!p) return;
+  copyToClipboard(buildWaText(p));
+  const btn = document.getElementById('waCopyBtn');
+  btn.classList.add('copied');
+  btn.innerHTML = '<span>✅</span> ¡Copiado! Pega en WhatsApp';
+  setTimeout(() => { btn.classList.remove('copied'); btn.innerHTML = '<span>📋</span> Copiar para WhatsApp'; }, 2500);
+  showToast('📋 ¡Texto copiado! Pégalo en WhatsApp ✅');
+}
+
+function copyToClipboard(text) {
+  if (navigator.clipboard) {
+    navigator.clipboard.writeText(text).catch(() => fallbackCopy(text));
+  } else { fallbackCopy(text); }
+}
+function fallbackCopy(text) {
+  const ta = document.createElement('textarea');
+  ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0';
+  document.body.appendChild(ta); ta.select();
+  document.execCommand('copy'); document.body.removeChild(ta);
+}
+
+// ─── TOAST ────────────────────────────────────────────
+function showToast(msg, type = 'success') {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.className = 'toast' + (type === 'error' ? ' error' : '');
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 3000);
+}
+
+// ─── CLICK OUTSIDE MODAL ─────────────────────────────
+document.getElementById('planModal').addEventListener('click', e => { if (e.target === e.currentTarget) closeModal(); });
+document.getElementById('detailModal').addEventListener('click', e => { if (e.target === e.currentTarget) closeDetail(); });
+
+// ─── INIT ─────────────────────────────────────────────
+// Initialize with sample data if nothing in storage
+if (!localStorage.getItem('travelPlans')) {
+  localStorage.setItem('travelPlans', JSON.stringify(SAMPLE_PLANS));
+}
+</script>
+</body>
+</html>
